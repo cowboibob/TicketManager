@@ -1,0 +1,7 @@
+# Ignore local build folders and logs
+.git
+.dockerignore
+Dockerfile
+start.bat
+*.log
+.system_generated/

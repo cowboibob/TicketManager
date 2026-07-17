@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>TicketManager Unit Tests</title>
+  <style>
+    body {
+      background-color: #0b0f19;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 2rem;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    h1 {
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding-bottom: 0.5rem;
+    }
+    .test-case {
+      padding: 0.75rem;
+      border-radius: 6px;
+      margin-bottom: 0.5rem;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pass {
+      border-left: 4px solid #10b981;
+    }
+    .fail {
+      border-left: 4px solid #ef4444;
+      background: rgba(239, 68, 68, 0.05);
+    }
+    .status {
+      font-weight: bold;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+    }
+    .status.pass-lbl {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10b981;
+    }
+    .status.fail-lbl {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+    }
+    .summary {
+      margin-top: 2rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>TicketManager Test Runner</h1>
+  <div id="test-results">Running tests...</div>
+  <div id="test-summary" class="summary"></div>
+
+  <script type="module">
+    import { formatHMS, formatReadable, calculateElapsedSeconds } from '../js/timer.js';
+    import { sortTicketsForNextDay } from '../js/algorithm.js';
+
+    const resultsContainer = document.getElementById('test-results');
+    const summaryContainer = document.getElementById('test-summary');
+    resultsContainer.innerHTML = '';
+
+    let passed = 0;
+    let failed = 0;
+
+    function assert(name, condition, details = '') {
+      const row = document.createElement('div');
+      row.className = 'test-case ' + (condition ? 'pass' : 'fail');
+      
+      const titleSpan = document.createElement('span');
+      titleSpan.innerHTML = `<strong>${name}</strong> ${details ? '<br><small style="color: #9ca3af;">' + details + '</small>' : ''}`;
+      
+      const statusSpan = document.createElement('span');
+      statusSpan.className = 'status ' + (condition ? 'pass-lbl' : 'fail-lbl');
+      statusSpan.textContent = condition ? 'PASS' : 'FAIL';
+
+      row.appendChild(titleSpan);
+      row.appendChild(statusSpan);
+      resultsContainer.appendChild(row);
+
+      if (condition) passed++;
+      else failed++;
+    }
+
+    try {
+      // -------------------------------------------------------------
+      // TIMER MODULE TESTS
+      // -------------------------------------------------------------
+      
+      // Test HMS Formatting
+      assert(
+        'HMS Format: Seconds to HH:MM:SS',
+        formatHMS(3665) === '01:01:05',
+        `Expected '01:01:05' for 3665s. Got: '${formatHMS(3665)}'`
+      );
+
+      assert(
+        'HMS Format: Zero values',
+        formatHMS(0) === '00:00:00',
+        `Expected '00:00:00' for 0s. Got: '${formatHMS(0)}'`
+      );
+
+      // Test Readable Formatting
+      assert(
+        'Readable Format: Hours and Minutes representation',
+        formatReadable(7300) === '2h 1m',
+        `Expected '2h 1m' for 7300s. Got: '${formatReadable(7300)}'`
+      );
+
+      // Test Elapsed Seconds calculation
+      const now = Date.now();
+      const mockAccumulated = 100;
+      const mockStartMs = now - 5000; // Started 5 seconds ago
+      const elapsed = calculateElapsedSeconds(mockAccumulated, mockStartMs);
+      assert(
+        'Timer Drift: Elapsed calculation is correct',
+        elapsed >= 105 && elapsed <= 106,
+        `Expected ~105s elapsed. Got: ${elapsed}s`
+      );
+
+      // -------------------------------------------------------------
+      // SORTING ALGORITHM TESTS
+      // -------------------------------------------------------------
+      const mockTickets = [
+        { id: '1', key: 'PROJ-A', title: 'Low usage', timeBookedToday: 0 },
+        { id: '2', key: 'PROJ-B', title: 'High frequency', timeBookedToday: 0 },
+        { id: '3', key: 'PROJ-C', title: 'High duration', timeBookedToday: 0 }
+      ];
+
+      // History representation:
+      // PROJ-B worked on 3 days (1h each day) -> freq=3, totalHrs=3. Score = (3*6) + (3*4) = 18 + 12 = 30
+      // PROJ-C worked on 1 day (7 hours) -> freq=1, totalHrs=7. Score = (1*6) + (7*4) = 6 + 28 = 34
+      // PROJ-A worked on 0 days -> freq=0, totalHrs=0. Score = 0
+      const mockHistory = [
+        {
+          date: '2026-07-10',
+          tickets: [
+            { key: 'PROJ-B', duration: 3600 },
+            { key: 'PROJ-C', duration: 25200 } // 7 hours
+          ]
+        },
+        {
+          date: '2026-07-11',
+          tickets: [
+            { key: 'PROJ-B', duration: 3600 }
+          ]
+        },
+        {
+          date: '2026-07-12',
+          tickets: [
+            { key: 'PROJ-B', duration: 3600 }
+          ]
+        }
+      ];
+
+      const sorted = sortTicketsForNextDay(mockTickets, mockHistory);
+
+      assert(
+        'Algorithm: Ranks highest score first',
+        sorted[0].key === 'PROJ-C',
+        `Expected PROJ-C at index 0 (Score: 34). Got: ${sorted[0].key}`
+      );
+
+      assert(
+        'Algorithm: Ranks frequency second',
+        sorted[1].key === 'PROJ-B',
+        `Expected PROJ-B at index 1 (Score: 30). Got: ${sorted[1].key}`
+      );
+
+      assert(
+        'Algorithm: Ranks unworked last',
+        sorted[2].key === 'PROJ-A',
+        `Expected PROJ-A at index 2 (Score: 0). Got: ${sorted[2].key}`
+      );
+
+      // Print Summary
+      summaryContainer.textContent = `Tests Completed: ${passed + failed} | Passed: ${passed} | Failed: ${failed}`;
+      summaryContainer.style.color = failed > 0 ? '#ef4444' : '#10b981';
+
+    } catch (e) {
+      assert('Test Execution Crash', false, e.message + '\n' + e.stack);
+    }
+  </script>
+</body>
+</html>

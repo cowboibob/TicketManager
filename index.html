@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Local web application to track daily booked work hours on JIRA issues with adaptive sorting and weekly recap reports.">
+  <title>TicketManager - Jira Time Tracker</title>
+  
+  <!-- Premium Modern Google Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- App Entry Point script -->
+  <script type="module" src="app.js" defer></script>
+</head>
+<body>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Confirmation Modal Overlay -->
+  <div id="modal-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <h3 id="modal-title">Confirm Action</h3>
+      <p id="modal-text">Are you sure you want to perform this action?</p>
+      <div class="modal-actions">
+        <button id="modal-btn-cancel" class="btn btn-secondary">Cancel</button>
+        <button id="modal-btn-confirm" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10s10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+        </div>
+        <h1>TicketManager</h1>
+      </div>
+      <nav class="app-tabs" aria-label="Main Navigation">
+        <button id="tab-tracker" class="tab-button active" aria-selected="true">
+          Tracker
+        </button>
+        <button id="tab-recap" class="tab-button" aria-selected="false">
+          Weekly Recap
+        </button>
+      </nav>
+    </header>
+
+    <!-- Main Section -->
+    <main class="app-main">
+      
+      <!-- Tracker View -->
+      <section id="section-tracker" class="tab-section">
+        
+        <!-- Add Ticket Form -->
+        <div class="card form-card">
+          <h2>Track New JIRA Issue</h2>
+          <form id="add-ticket-form" class="add-ticket-form">
+            <div class="input-group">
+              <label for="ticket-key">Ticket Key</label>
+              <input type="text" id="ticket-key" placeholder="e.g. JIRA-101" required autocomplete="off">
+            </div>
+            <div class="input-group description-group">
+              <label for="ticket-title">Description</label>
+              <input type="text" id="ticket-title" placeholder="e.g. Refactor API endpoints" required autocomplete="off">
+            </div>
+            <button type="submit" id="btn-add-ticket" class="btn btn-primary">
+              <svg class="btn-icon" viewBox="0 0 24 24"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+              Add Ticket
+            </button>
+          </form>
+        </div>
+
+        <!-- Toolbar / Quick Controls -->
+        <div class="tracker-toolbar">
+          <div class="toolbar-title">
+            <h2>Today's Booked Times</h2>
+            <p>Click a ticket box to start/stop the active timer.</p>
+          </div>
+          <div class="toolbar-actions">
+            <button id="btn-end-day" class="btn btn-success" title="Archive today's logs and reset for tomorrow">
+              <svg class="btn-icon" viewBox="0 0 24 24"><path fill="currentColor" d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3s3 1.34 3 3s-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
+              End Workday
+            </button>
+          </div>
+        </div>
+
+        <!-- Grid Container for Ticket Cards -->
+        <div id="tickets-container" class="tickets-grid">
+          <!-- Ticket boxes dynamically injected here -->
+        </div>
+
+        <!-- Collapsible Settings Card -->
+        <details class="card settings-details">
+          <summary class="settings-summary">
+            <span>⚙️ Backup & Local Storage Settings</span>
+          </summary>
+          <div class="settings-content">
+            <p>Export your tracked history or restore data from a previous backup file.</p>
+            <div class="settings-buttons">
+              <button id="btn-export" class="btn btn-secondary">
+                <svg class="btn-icon" viewBox="0 0 24 24"><path fill="currentColor" d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+                Export JSON Backup
+              </button>
+              <button id="btn-import" class="btn btn-secondary">
+                <svg class="btn-icon" viewBox="0 0 24 24"><path fill="currentColor" d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM19 15h-6V9h-2v6H5l7 7 7-7z"/></svg>
+                Import JSON Backup
+              </button>
+              <input type="file" id="import-file-input" style="display: none;" accept=".json">
+            </div>
+          </div>
+        </details>
+
+      </section>
+
+      <!-- Weekly Recap View -->
+      <section id="section-recap" class="tab-section" style="display: none;">
+        
+        <!-- Week Navigator Panel -->
+        <div class="recap-header-card card">
+          <div class="week-picker">
+            <button id="recap-prev-week" class="btn btn-icon-only" title="Previous Week">
+              <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M15.41 7.41L14 6l-6 6l6 6l1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <h2 id="recap-week-range">Week Range</h2>
+            <button id="recap-next-week" class="btn btn-icon-only" title="Next Week">
+              <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M10 6L8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+          <button id="recap-curr-week" class="btn btn-secondary">Current Week</button>
+          <div class="weekly-total-panel">
+            <span class="total-label">Total Workweek Time:</span>
+            <span id="recap-total-hours" class="total-value">0.00h</span>
+          </div>
+        </div>
+
+        <!-- Detailed Recap Table -->
+        <div class="card table-card">
+          <h2>Jira Worklog Recap (Monday - Friday)</h2>
+          <div class="table-responsive">
+            <table class="recap-table">
+              <thead>
+                <tr>
+                  <th class="col-ticket">Ticket & Description</th>
+                  <th class="col-day">Monday</th>
+                  <th class="col-day">Tuesday</th>
+                  <th class="col-day">Wednesday</th>
+                  <th class="col-day">Thursday</th>
+                  <th class="col-day">Friday</th>
+                  <th class="col-total">Weekly Total</th>
+                </tr>
+              </thead>
+              <tbody id="recap-table-body">
+                <!-- Dynamically filled with log rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Visual breakdown chart container -->
+        <div id="recap-visual-breakdown" class="card visual-breakdown-card">
+          <!-- Visual allocation bar chart injected here -->
+        </div>
+
+      </section>
+
+    </main>
+    
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>TicketManager &bull; Client-side Offline First Time Tracker for JIRA</p>
+    </footer>
+  </div>
+
+</body>
+</html>
